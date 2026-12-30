@@ -1,0 +1,10 @@
+CREATE USER movie WITH PASSWORD 'demo_movie';
+CREATE DATABASE movie OWNER movie;
+CREATE USER seat WITH PASSWORD 'demo_seat';
+CREATE DATABASE seat OWNER seat;
+CREATE USER booking WITH PASSWORD 'demo_booking';
+CREATE DATABASE booking OWNER booking;
+CREATE USER payment WITH PASSWORD 'demo_payment';
+CREATE DATABASE payment OWNER payment;
+CREATE USER ticket WITH PASSWORD 'demo_ticket';
+CREATE DATABASE ticket OWNER ticket;
