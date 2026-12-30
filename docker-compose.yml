@@ -30,7 +30,7 @@ services:
   gateway0:
     <<: *node
     command: node dist/apps/api-gateway/src/main.js
-    environment: [JWT_KEY, ADMIN, STAFF]
+    environment: [JWT_KEY, "DEMO_LOGIN=true"]
   movie:
     <<: *node
     command: node dist/apps/movie-showtime-service/src/main.js
@@ -54,7 +54,7 @@ services:
   gateway6:
     <<: *node
     command: node dist/apps/api-gateway/src/main.js
-    environment: [JWT_KEY, ADMIN, STAFF]
+    environment: [JWT_KEY, "DEMO_LOGIN=true"]
   nginx:
     image: nginx:alpine
     restart: unless-stopped

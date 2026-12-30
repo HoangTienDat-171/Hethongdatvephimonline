@@ -18,6 +18,9 @@ async function main() {
   async function list() {
     let hit = await cache.get("shows");
     if (hit) return JSON.parse(hit);
+    await sql(
+      "insert into shows(id,title,room,starts) select 'mua-do-' || d::date, 'Mưa Đỏ','Phòng 02', d at time zone 'Asia/Ho_Chi_Minh' from (select date_trunc('day',now() at time zone 'Asia/Ho_Chi_Minh') + interval '1 day 19 hours' as d) t on conflict do nothing",
+    );
     let rows = await sql(
       "select * from shows where starts>now() order by starts",
     );
@@ -34,7 +37,10 @@ async function main() {
     );
     await tx(async (q) => {
       if (showtimeId) {
-        check(showtimeId !== "sample", "Giữ lại suất mẫu");
+        check(
+          showtimeId !== "sample" && !showtimeId.startsWith("mua-do-"),
+          "Giữ lại suất mẫu",
+        );
         let [row] = await q(
           "delete from shows where id=$1 and not locked returning id",
           [showtimeId],

@@ -33,7 +33,101 @@ async function api(op, b = {}) {
   if (!res.ok) throw Error(r.error);
   return r;
 }
+const accounts = {
+  khachhang1: "Khách hàng 1",
+  khachhang2: "Khách hàng 2",
+  khachhang3: "Khách hàng 3",
+  admin: "Quản trị",
+  nhanvien: "Nhân viên",
+};
+function Login() {
+  const [error, setError] = state(""),
+    [busy, setBusy] = state(false);
+  async function enter(username, password = "123") {
+    setBusy(true);
+    try {
+      const data = await api("login", { username, password });
+      Object.assign(sessionStorage, {
+        token: data.token,
+        role: data.role,
+        user: data.user,
+      });
+      location.reload();
+    } catch (e) {
+      setError(e.message);
+      setBusy(false);
+    }
+  }
+  return (
+    <main className="welcome">
+      <div className="intro">
+        <strong>
+          RẠP <i>06</i>
+        </strong>
+        <h1>
+          Hẹn nhau
+          <br />ở rạp nhé.
+        </h1>
+        <p>Chọn một bộ phim, dành một buổi tối cho mình.</p>
+        <div className="covers">
+          <img src="/mua-do.png" alt="Mưa Đỏ" />
+          <img src="/forrest.png" alt="Forrest Gump" />
+        </div>
+      </div>
+      <form
+        className="login"
+        onSubmit={(e) => {
+          e.preventDefault();
+          let f = new FormData(e.currentTarget);
+          enter(f.get("username"), f.get("password"));
+        }}
+      >
+        <h2>Đăng nhập</h2>
+        <p>Chọn tài khoản để vào nhanh</p>
+        <div className="quick">
+          {Object.entries(accounts).map(([k, v]) => (
+            <button
+              type="button"
+              disabled={busy}
+              key={k}
+              onClick={() => enter(k)}
+            >
+              {v}
+            </button>
+          ))}
+        </div>
+        <hr />
+        <label>
+          Tài khoản
+          <input
+            name="username"
+            autoComplete="username"
+            defaultValue="khachhang1"
+            required
+          />
+        </label>
+        <label>
+          Mật khẩu
+          <input
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            defaultValue="123"
+          />
+        </label>
+        {error && <p role="alert">{error}</p>}
+        <button disabled={busy} className="cta">
+          Đăng nhập
+        </button>
+        <p>Mật khẩu demo chung · 123</p>
+      </form>
+    </main>
+  );
+}
 function App() {
+  const [catalog, setCatalog] = state(sessionStorage.role === "guest");
+
   let [role, R] = state(sessionStorage.role || ""),
     [shows, S] = state([]),
     [sid, D] = state(""),
@@ -64,19 +158,7 @@ function App() {
       B(false);
     }
   }
-  async function login(r) {
-    let key = r === "guest" ? "" : prompt("Nhập mã truy cập trong .env");
-    if (key === null) return;
-    let v = await api("login", { role: r, key });
-    sessionStorage.token = v.token;
-    sessionStorage.role = r;
-    R(r);
-  }
   useEffect(() => {
-    if (!role) {
-      run(() => login("guest"));
-      return;
-    }
     let alive = true;
     async function refresh() {
       try {
@@ -87,7 +169,8 @@ function App() {
         ]);
         if (!alive) return;
         S(shows);
-        if (!sid && shows.length) D(shows[0].id);
+        if (!sid && shows.length)
+          D((shows.find((s) => s.id.startsWith("mua-do-")) || shows[0]).id);
         M(seats);
         O(rows);
         N(Date.now());
@@ -140,253 +223,338 @@ function App() {
           RẠP <i>06</i>
         </strong>
         <nav>
-          {Object.entries({
-            guest: "Đặt vé",
-            staff: "Tại quầy",
-            admin: "Quản trị",
-          }).map(([r, l]) => (
+          {role === "guest" && (
             <button
-              key={r}
-              className={role === r ? "active" : ""}
-              onClick={() => role !== r && run(() => login(r))}
+              onClick={() => {
+                choose("");
+                setCatalog(!catalog);
+              }}
             >
-              {l}
+              {catalog ? "Lịch chiếu & vé của tôi" : "Danh sách phim"}
             </button>
-          ))}
+          )}{" "}
+          <b>{accounts[sessionStorage.user]}</b>{" "}
+          <button
+            onClick={() => {
+              sessionStorage.clear();
+              location.reload();
+            }}
+          >
+            Đổi tài khoản
+          </button>
         </nav>
       </header>
       {msg && <p role="alert">{msg}</p>}
-      <div className="layout">
-        <aside>
-          <small>{admin ? "QUẢN LÝ" : "LỊCH CHIẾU"}</small>
-          <input
-            placeholder="Tìm phim hoặc phòng"
-            value={search}
-            onChange={(e) => Q(e.target.value)}
-          />
+      {catalog ? (
+        <div className="catalog">
+          <h1>Hôm nay xem gì?</h1>
+          <div className="films">
+            <div>
+              <small>PHIM ĐANG CHIẾU</small>
+              <div className="film">
+                <img src="/mua-do.png" alt="Mưa Đỏ" />
+                <div>
+                  <h2>Mưa Đỏ</h2>
+                  <p>
+                    Giữa mưa bom, những người lính trẻ vẫn mang theo giấc mơ
+                    ngày trở về.
+                  </p>
+                  {shows
+                    .filter((s) => s.id.startsWith("mua-do-"))
+                    .map((s) => (
+                      <button
+                        key={s.id}
+                        className="cta"
+                        onClick={() => {
+                          choose("");
+                          D(s.id);
+                          setCatalog(false);
+                        }}
+                      >
+                        Đặt vé · {date(s.starts)}
+                      </button>
+                    ))}
+                </div>
+              </div>
+            </div>
+            <div>
+              <small>PHIM SẮP CHIẾU</small>
+              <div className="film">
+                <img src="/forrest.png" alt="Forrest Gump" />
+                <div>
+                  <h2>Forrest Gump</h2>
+                  <p>
+                    Từ một chiếc ghế dài, Forrest kể về những cuộc gặp đã thay
+                    đổi đời mình.
+                  </p>
+                  <b>Chưa mở bán</b>
+                </div>
+              </div>
+            </div>
+          </div>
+          <h2>Suất chiếu khác</h2>
           {shows
-            .filter((s) =>
-              (s.title + s.room).toLowerCase().includes(search.toLowerCase()),
-            )
+            .filter((s) => !s.id.startsWith("mua-do-"))
             .map((s) => (
               <button
+                className="show"
                 key={s.id}
-                className={"show " + (sid === s.id ? "on" : "")}
                 onClick={() => {
                   D(s.id);
                   choose("");
-                  F(s);
+                  setCatalog(false);
                 }}
               >
-                {s.title}
-                <span>
-                  {date(s.starts)} · {s.room}
-                </span>
+                {s.title} · {date(s.starts)} · {s.room}
               </button>
             ))}
-          {!admin && (
-            <>
-              <small>{staff ? "GIAO DỊCH" : "ĐƠN CỦA TÔI"}</small>
-              {orders.map((o) => (
+        </div>
+      ) : (
+        <div className="layout">
+          <aside>
+            <small>{admin ? "QUẢN LÝ" : "LỊCH CHIẾU"}</small>
+            <input
+              placeholder="Tìm phim hoặc phòng"
+              value={search}
+              onChange={(e) => Q(e.target.value)}
+            />
+            {shows
+              .filter((s) =>
+                (s.title + s.room).toLowerCase().includes(search.toLowerCase()),
+              )
+              .map((s) => (
                 <button
-                  className="show"
-                  key={o.hold}
+                  key={s.id}
+                  className={"show " + (sid === s.id ? "on" : "")}
                   onClick={() => {
-                    D(o.showtimeId);
-                    choose(o.hold);
+                    D(s.id);
+                    choose("");
+                    F(s);
                   }}
                 >
-                  {o.seatId} · {o.title}
+                  {s.title}
                   <span>
-                    {labels[o.state]} · {o.hold.slice(0, 8)}
+                    {date(s.starts)} · {s.room}
                   </span>
                 </button>
               ))}
-            </>
-          )}
-        </aside>
-        <section>
-          {admin ? (
-            <form key={edit?.id || "new"} onSubmit={save}>
-              <h1>{edit ? "Sửa suất chiếu" : "Thêm suất chiếu"}</h1>Phim
-              <input name="title" required defaultValue={edit?.title} />
-              Phòng
-              <input required name="room" defaultValue={edit?.room} />
-              Giờ chiếu (Việt Nam)
-              <input
-                required
-                type="datetime-local"
-                name="starts"
-                defaultValue={
-                  edit
-                    ? new Date(Date.parse(edit.starts) + 25200000)
-                        .toISOString()
-                        .slice(0, 16)
-                    : ""
-                }
-              />
-              <button className="cta">Lưu suất</button>
-              {edit && (
-                <>
-                  <button type="button" onClick={() => F(null)}>
-                    Tạo mới
-                  </button>
+            {!admin && (
+              <>
+                <small>{staff ? "GIAO DỊCH" : "ĐƠN CỦA TÔI"}</small>
+                {orders.map((o) => (
                   <button
-                    type="button"
-                    onClick={() =>
-                      confirm("Xóa suất này?") &&
-                      run(async () => {
-                        S(
-                          await api("save", {
-                            ...edit,
-                            showtimeId: edit.id,
-                            remove: true,
-                          }),
-                        );
-                        F(null);
-                      })
-                    }
+                    className="show"
+                    key={o.hold}
+                    onClick={() => {
+                      D(o.showtimeId);
+                      choose(o.hold);
+                    }}
                   >
-                    Xóa
+                    {o.seatId} · {o.title}
+                    <span>
+                      {labels[o.state]} · {o.hold.slice(0, 8)}
+                    </span>
                   </button>
-                </>
-              )}
-            </form>
-          ) : (
-            <>
-              <small>
-                {show?.room} · {show && date(show.starts)}
-              </small>
-              <h1>{show?.title}</h1>
-              {staff && (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    let code = e.currentTarget.code.value;
-                    run(async () => {
-                      await api("scan", { code });
-                      E("Vé hợp lệ · Đã soát vé");
-                    });
-                  }}
-                >
-                  <input name="code" required placeholder="Dán mã từ vé QR" />
-                  <button className="cta">Soát vé</button>
-                </form>
-              )}
-              {order ? (
-                <article>
-                  <h2>
-                    Ghế {order.seatId} · {labels[order.state]}
-                  </h2>
-                  <p>
-                    {order.title} · {order.room} · {date(order.starts)}
-                  </p>
-                  {!staff &&
-                    ["RECONCILING", "PENDING_PAYMENT", "CANCELLED"].includes(
-                      order.state,
-                    ) && (
-                      <>
-                        {left > 0 && order.state !== "CANCELLED" ? (
-                          <h2>
-                            {Math.floor(left / 60)}:
-                            {String(left % 60).padStart(2, "0")}
-                          </h2>
-                        ) : (
-                          <p>Hết quyền giữ ghế</p>
-                        )}
-                        <small>THANH TOÁN MÔ PHỎNG</small>
-                        {Object.entries(
-                          left && order.state !== "CANCELLED"
-                            ? {
-                                success: "Thành công",
-                                fail: "Thất bại",
-                                wait: "Chưa có phản hồi",
-                              }
-                            : { success: "Mô phỏng tiền về muộn" },
-                        ).map(([outcome, l]) => (
-                          <button
-                            key={outcome}
-                            disabled={busy}
-                            onClick={() =>
-                              run(() => api("pay", { hold, outcome }))
-                            }
-                          >
-                            {l}
-                          </button>
-                        ))}
-                      </>
-                    )}
-                  {ticket.qr && (
-                    <>
-                      <img alt="Vé QR" src={ticket.qr} />
-                      <button
-                        onClick={() =>
-                          run(async () => {
-                            await navigator.clipboard.writeText(ticket.code);
-                            E("Đã sao chép mã vé");
-                          })
-                        }
-                      >
-                        {ticket.used ? "Đã sử dụng" : "Sao chép mã vé"}
-                      </button>
-                    </>
-                  )}
-                  <button onClick={() => choose("")}>Về sơ đồ ghế</button>
-                </article>
-              ) : (
-                <>
-                  <div className="screen">MÀN CHIẾU</div>
-                  <div className="seats">
-                    {Array.from({ length: 40 }, (_, i) => {
-                      let s = "ABCDE"[Math.floor(i / 8)] + ((i % 8) + 1),
-                        v = map.find((m) => m.seat === s)?.state;
-                      return (
-                        <button
-                          key={s}
-                          disabled={staff || !!v}
-                          className={v || (seat === s ? "active" : "")}
-                          onClick={() => A(s)}
-                        >
-                          {s}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <p className="legend">
-                    Trống　<b>Đang giữ</b>　<del>Đã bán</del>
-                  </p>
-                  {!staff && (
+                ))}
+              </>
+            )}
+          </aside>
+          <section>
+            {admin ? (
+              <form key={edit?.id || "new"} onSubmit={save}>
+                <h1>{edit ? "Sửa suất chiếu" : "Thêm suất chiếu"}</h1>Phim
+                <input name="title" required defaultValue={edit?.title} />
+                Phòng
+                <input required name="room" defaultValue={edit?.room} />
+                Giờ chiếu (Việt Nam)
+                <input
+                  required
+                  type="datetime-local"
+                  name="starts"
+                  defaultValue={
+                    edit
+                      ? new Date(Date.parse(edit.starts) + 25200000)
+                          .toISOString()
+                          .slice(0, 16)
+                      : ""
+                  }
+                />
+                <button className="cta">Lưu suất</button>
+                {edit && (
+                  <>
+                    <button type="button" onClick={() => F(null)}>
+                      Tạo mới
+                    </button>
                     <button
-                      className="cta"
-                      disabled={
-                        !show ||
-                        !seat ||
-                        busy ||
-                        map.some((m) => m.seat === seat)
-                      }
+                      type="button"
                       onClick={() =>
+                        confirm("Xóa suất này?") &&
                         run(async () => {
-                          let r = await api("hold", {
-                            showtimeId: sid,
-                            seatId: seat,
-                          });
-                          O([r, ...orders]);
-                          choose(r.hold);
+                          S(
+                            await api("save", {
+                              ...edit,
+                              showtimeId: edit.id,
+                              remove: true,
+                            }),
+                          );
+                          F(null);
                         })
                       }
                     >
-                      {seat
-                        ? "Giữ ghế " + seat + " · 5 phút"
-                        : "Chọn ghế để tiếp tục"}
+                      Xóa
                     </button>
-                  )}
-                </>
-              )}
-            </>
-          )}
-        </section>
-      </div>
+                  </>
+                )}
+              </form>
+            ) : (
+              <>
+                <small>
+                  {show?.room} · {show && date(show.starts)}
+                </small>
+                <h1>{show?.title}</h1>
+                {staff && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      let code = e.currentTarget.code.value;
+                      run(async () => {
+                        await api("scan", { code });
+                        E("Vé hợp lệ · Đã soát vé");
+                      });
+                    }}
+                  >
+                    <input name="code" required placeholder="Dán mã từ vé QR" />
+                    <button className="cta">Soát vé</button>
+                  </form>
+                )}
+                {order ? (
+                  <article>
+                    <h2>
+                      Ghế {order.seatId} · {labels[order.state]}
+                    </h2>
+                    <p>
+                      {order.title} · {order.room} · {date(order.starts)}
+                    </p>
+                    {!staff &&
+                      ["RECONCILING", "PENDING_PAYMENT", "CANCELLED"].includes(
+                        order.state,
+                      ) && (
+                        <>
+                          {left > 0 && order.state !== "CANCELLED" ? (
+                            <h2>
+                              {Math.floor(left / 60)}:
+                              {String(left % 60).padStart(2, "0")}
+                            </h2>
+                          ) : (
+                            <p>Hết quyền giữ ghế</p>
+                          )}
+                          <small>THANH TOÁN MÔ PHỎNG</small>
+                          {Object.entries(
+                            left && order.state !== "CANCELLED"
+                              ? {
+                                  success: "Thành công",
+                                  fail: "Thất bại",
+                                  wait: "Chưa có phản hồi",
+                                }
+                              : { success: "Mô phỏng tiền về muộn" },
+                          ).map(([outcome, l]) => (
+                            <button
+                              key={outcome}
+                              disabled={busy}
+                              onClick={() =>
+                                run(() => api("pay", { hold, outcome }))
+                              }
+                            >
+                              {l}
+                            </button>
+                          ))}
+                        </>
+                      )}
+                    {ticket.qr && (
+                      <>
+                        <img alt="Vé QR" src={ticket.qr} />
+                        <button
+                          onClick={() =>
+                            run(async () => {
+                              await navigator.clipboard.writeText(ticket.code);
+                              E("Đã sao chép mã vé");
+                            })
+                          }
+                        >
+                          {ticket.used ? "Đã sử dụng" : "Sao chép mã vé"}
+                        </button>
+                      </>
+                    )}
+                    <button onClick={() => choose("")}>Về sơ đồ ghế</button>
+                  </article>
+                ) : (
+                  <>
+                    <div className="screen">MÀN CHIẾU</div>
+                    <div className="seats">
+                      {Array.from({ length: 40 }, (_, i) => {
+                        let s = "ABCDE"[Math.floor(i / 8)] + ((i % 8) + 1),
+                          v = map.find((m) => m.seat === s)?.state;
+                        return (
+                          <button
+                            key={s}
+                            aria-label={
+                              s +
+                              (v === "HELD"
+                                ? " đang giữ"
+                                : v
+                                  ? " đã bán"
+                                  : " trống")
+                            }
+                            disabled={staff || !!v}
+                            className={v || (seat === s ? "active" : "")}
+                            onClick={() => A(s)}
+                          >
+                            {s}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="legend">
+                      Trống　<em>Đang chọn</em>　<b>Đang giữ</b>　
+                      <del>Đã bán</del>
+                    </p>
+                    {!staff && (
+                      <button
+                        className="cta"
+                        disabled={
+                          !show ||
+                          !seat ||
+                          busy ||
+                          map.some((m) => m.seat === seat)
+                        }
+                        onClick={() =>
+                          run(async () => {
+                            let r = await api("hold", {
+                              showtimeId: sid,
+                              seatId: seat,
+                            });
+                            O([r, ...orders]);
+                            choose(r.hold);
+                          })
+                        }
+                      >
+                        {map.some((m) => m.seat === seat)
+                          ? "Ghế đã có người chọn. Hãy chọn ghế khác"
+                          : seat
+                            ? "Giữ ghế " + seat + " · 5 phút"
+                            : "Chọn ghế để tiếp tục"}
+                      </button>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+          </section>
+        </div>
+      )}
     </main>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  sessionStorage.user && sessionStorage.token ? <App /> : <Login />,
+);

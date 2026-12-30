@@ -11,9 +11,23 @@ Cần Docker Desktop chạy Linux containers và Node.js 22 hoặc 24. Mở Powe
 
 Script tạo .env riêng nếu chưa có, chạy npm ci và build trong Docker, khởi động hạ tầng và dịch vụ. Chờ RabbitMQ và MinIO sẵn sàng. Mở http://localhost:8080. Khi sửa mã chạy lại script. Sau khi đã build, dùng `docker compose stop` và `docker compose start` để dừng và mở lại nguyên bộ. Dùng `docker compose ps` và `docker compose logs --tail 30 ticket` khi cần chẩn đoán. Giữ .env cùng các volume, không đưa lên Git.
 
-- Khách dùng phiên riêng từng tab, JWT có hạn 4 giờ. Dùng cửa sổ ẩn danh cho khách thứ hai. Đóng tab hoặc đổi vai trò sẽ mất phiên khách.
-- Quản trị và Tại quầy dùng lần lượt giá trị ADMIN và STAFF trong .env trên máy. Chỉ lấy giá trị sau dấu bằng. Mở ở trình duyệt riêng.
-- Phim “Chuyến tàu đêm”, phòng 01, sơ đồ A1–E8 là dữ liệu minh họa. Khi hết lịch, vào Quản trị thêm suất tương lai theo giờ Việt Nam. Có thể tìm, sửa, xóa suất tự tạo trước khi mở đặt. Kiểm tra trùng giờ bắt đầu cùng phòng. Phim và phòng hiện là trường dữ liệu của suất.
+### Tài khoản demo
+
+Chọn nút đăng nhập nhanh hoặc nhập tên và mật khẩu chung **123**. Chỉ dùng cho bản demo cục bộ. Hai Gateway dùng DEMO_LOGIN=true. API quyết định vai trò từ tên tài khoản.
+
+| Tài khoản | Vai trò |
+|---|---|
+| khachhang1, khachhang2, khachhang3 | Khách hàng độc lập |
+| admin | Quản trị suất chiếu |
+| nhanvien | Đồng bộ ghế, tra cứu và soát vé |
+
+Mỗi tab lưu JWT riêng trong sessionStorage (4 giờ). Bấm Đổi tài khoản nếu nhân đôi tab đã đăng nhập. Đăng nhập lại đúng tài khoản để xem đơn cũ. Đổi tài khoản không hủy quyền giữ ghế.
+
+Mưa Đỏ có suất mẫu tại Phòng 02 lúc 19 giờ ngày mai theo giờ Việt Nam. Forrest Gump là phim sắp chiếu, chưa bán vé. Đây là lịch minh họa, không phải lịch phát hành thực tế. Chuyến tàu đêm là suất mẫu ban đầu. Admin tạo suất mới theo giờ Việt Nam, có thể tìm, sửa và xóa suất tự tạo trước khi khách mở đặt.
+
+## Demo ba khách
+
+Mở localhost:8080 trong ba tab riêng, chọn lần lượt khách 1, 2, 3. Chọn Mưa Đỏ cùng ngày, giờ và phòng. Khách 1 giữ A7, hai tab kia theo dõi trạng thái Đang giữ (vàng) sau lần cập nhật sau khoảng 2 giây. Khi khách 1 thanh toán thành công, A7 chuyển Đã bán (xám gạch ngang). Cả hai trạng thái đều khóa nút. Nếu hai người cùng nhấn trước lần cập nhật, PostgreSQL xử lý tranh chấp. Dùng ghế trống khác khi A7 đã bán.
 
 ## Trình diễn
 

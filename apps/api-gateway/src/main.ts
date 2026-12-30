@@ -1,15 +1,24 @@
 import jwt from "jsonwebtoken";
-import { e, id, call, start, check } from "../../../libs/shared/src/utils";
-function login({ role, key }) {
+import { e, call, start, check } from "../../../libs/shared/src/utils";
+const accounts = new Map([
+  ["khachhang1", "guest"],
+  ["khachhang2", "guest"],
+  ["khachhang3", "guest"],
+  ["admin", "admin"],
+  ["nhanvien", "staff"],
+]);
+function login({ username, password }) {
+  const user = String(username).trim().toLowerCase().replace(/ +/g, "");
+  const role = accounts.get(user);
   check(
-    role === "guest" ||
-      (role === "admin" && key === e.ADMIN) ||
-      (role === "staff" && key === e.STAFF),
-    "Sai mã truy cập",
+    e.DEMO_LOGIN === "true" && role && password === "123",
+    "Tên tài khoản hoặc mật khẩu chưa đúng",
     403,
   );
   return {
-    token: jwt.sign({ user: id(), role }, e.JWT_KEY, { expiresIn: "4h" }),
+    user,
+    role,
+    token: jwt.sign({ user, role }, e.JWT_KEY, { expiresIn: "4h" }),
   };
 }
 const routes: any = { login };
