@@ -1,6 +1,15 @@
 # Hệ thống đặt vé xem phim trực tuyến
 KTV332 · Nhóm 06 · KTKN3 · Đề tài 78205
 
+[Tải ZIP main](https://github.com/HoangTienDat-171/Hethongdatvephimonline/archive/refs/heads/main.zip) · [Tài liệu KTKN3](docs/) · [Xem PostgreSQL](docs/DATABASE.md)
+
+Giải nén ZIP hoặc dùng Git:
+
+```powershell
+git clone https://github.com/HoangTienDat-171/Hethongdatvephimonline.git cinema-booking-system
+cd cinema-booking-system
+```
+
 ## Chạy trên Windows
 
 Cần Docker Desktop chạy Linux containers và Node.js 22 hoặc 24. Mở PowerShell tại thư mục có docker-compose.yml.
