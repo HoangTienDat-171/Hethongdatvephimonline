@@ -1,3 +1,47 @@
 # Hệ thống đặt vé xem phim trực tuyến
+KTV332 · Nhóm 06 · KTKN3 · Đề tài 78205
 
-KTV332 · Nhóm 06 · KTKN3
+## Chạy trên Windows
+
+Cần Docker Desktop chạy Linux containers và Node.js 22 hoặc 24. Mở PowerShell tại thư mục có docker-compose.yml.
+
+```powershell
+.\start.ps1
+```
+
+Script tạo .env riêng nếu chưa có, chạy npm ci và build trong Docker, khởi động hạ tầng và dịch vụ. Chờ RabbitMQ và MinIO sẵn sàng. Mở http://localhost:8080. Khi sửa mã chạy lại script. Sau khi đã build, dùng `docker compose stop` và `docker compose start` để dừng và mở lại nguyên bộ. Dùng `docker compose ps` và `docker compose logs --tail 30 ticket` khi cần chẩn đoán. Giữ .env cùng các volume, không đưa lên Git.
+
+- Khách dùng phiên riêng từng tab, JWT có hạn 4 giờ. Dùng cửa sổ ẩn danh cho khách thứ hai. Đóng tab hoặc đổi vai trò sẽ mất phiên khách.
+- Quản trị và Tại quầy dùng lần lượt giá trị ADMIN và STAFF trong .env trên máy. Chỉ lấy giá trị sau dấu bằng. Mở ở trình duyệt riêng.
+- Phim “Chuyến tàu đêm”, phòng 01, sơ đồ A1–E8 là dữ liệu minh họa. Khi hết lịch, vào Quản trị thêm suất tương lai theo giờ Việt Nam. Có thể tìm, sửa, xóa suất tự tạo trước khi mở đặt. Kiểm tra trùng giờ bắt đầu cùng phòng. Phim và phòng hiện là trường dữ liệu của suất.
+
+## Trình diễn
+
+1. Chọn suất và A7, giữ ghế rồi chọn Thành công. Đợi hệ thống cấp QR. Sao chép mã vé sang Tại quầy, dán và soát vé. Lần thứ hai phải bị từ chối.
+2. Hai khách mở cùng suất và chọn A8. Một người giữ trước. Người còn lại thấy ghế bị khóa hoặc nhận thông báo xung đột. Chọn Thất bại để trả ghế.
+3. Giữ B1, chọn Chưa có phản hồi. Đơn chuyển sang **chờ đối soát**. Hết 5 phút tính từ lúc giữ, cho khách khác giữ B1. Từ đơn cũ chọn Mô phỏng tiền về muộn. Đơn cũ chỉ ghi nhận khoản cần xử lý, không cấp vé hoặc lấy lại ghế.
+
+Đây là kịch bản dự kiến. Chưa có số liệu đo tải hoặc kết luận đạt QAS.
+
+## Tổ chức theo KTKN2
+
+| Thư mục trong apps | Nhiệm vụ | PostgreSQL |
+|---|---|---|
+| api-gateway | Nginx phân tải hai bản NestJS, xác thực JWT và vai trò | Không sở hữu dữ liệu nghiệp vụ |
+| movie-showtime-service | Lịch chiếu, quản trị, Redis cache | movie |
+| seat-inventory-service | Khóa dòng, giữ và chốt ghế, đồng bộ sơ đồ quầy | seat |
+| booking-order-service | BookingDB, trạng thái đơn, phát sự kiện cấp vé | booking |
+| payment-service | Mô phỏng phản hồi có chữ ký HMAC-SHA256 và chống lặp theo hold | payment |
+| ticket-notification-service | Tiêu thụ sự kiện, lưu QR trên MinIO, kiểm soát lượt dùng | ticket |
+
+PostgreSQL dùng chung một máy chủ với năm database và tài khoản riêng. Mỗi ứng dụng NestJS có main.ts. Dịch vụ ghế tách controllers, services, entities, repositories và consumers. Các dịch vụ nhỏ giữ xử lý trong main.ts. libs/shared/src chỉ chứa constants, dto, events, utils. Giao diện React TypeScript và Tailwind ở web.
+
+## Quy tắc giao dịch
+
+Một đơn demo ứng với một ghế. SeatDB dùng khóa chính (show,seat) và SELECT FOR UPDATE. Giữ thành công mới tạo đơn. hold là mã duy nhất liên kết các dịch vụ. Lỗi tạo đơn kích hoạt nhả đúng mã giữ. BookingDB lưu chủ đơn, hạn, dữ liệu suất và ghế tại thời điểm đặt, trạng thái và cờ gửi sự kiện. SeatDB quyết định quyền bán.
+
+RabbitMQ chuyển thông điệp hết hạn qua TTL và dead letter, có quét dự phòng. Hạn đối soát không vượt hạn giữ. Khi thanh toán thành công, Seat kiểm tra mã giữ, chủ đơn và giờ PostgreSQL. Booking chuyển CONFIRMED rồi gửi sự kiện tickets. Ticket dùng khóa duy nhất để tránh cấp lặp. Trạng thái LATE_PAYMENT cần xử lý thủ công.
+
+## Phạm vi và việc tiếp theo
+
+Xem [TODO.md](TODO.md). Demo chạy nội bộ qua HTTP loopback, không triển khai công khai. Không dùng thẻ hay tiền thật.
