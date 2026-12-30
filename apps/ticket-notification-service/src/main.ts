@@ -1,3 +1,4 @@
+import { call } from "../../../libs/shared/src/utils";
 import { sql, start, e, check } from "../../../libs/shared/src/utils";
 import { queue } from "../../../libs/shared/src/events";
 import { Client } from "minio";
@@ -60,6 +61,9 @@ async function main() {
       [String(code).trim()],
     );
     check(rows.length, "Vé không hợp lệ hoặc đã sử dụng");
+    await call("booking/scanned", { key: rows[0].hold }).catch((err) =>
+      console.error(err.message),
+    );
     return rows[0];
   }
   await start({ ticket, scan });

@@ -485,3 +485,91 @@ nav button {
 .legend .BOOKED {
   background: #d2ced9;
 }
+
+.posters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr));
+  gap: 22px;
+  margin-bottom: 42px;
+}
+.posters img {
+  width: 100%;
+  aspect-ratio: 3/4;
+  object-fit: cover;
+  border-radius: 14px;
+  box-shadow: 0 6px 16px #2611271a;
+}
+.posters h3 {
+  margin-bottom: 6px;
+}
+.posters p {
+  line-height: 1.45;
+  color: #645b6d;
+  min-height: 3em;
+  margin: 0 0 10px;
+}
+.posters .cta {
+  font-size: 14px;
+  padding: 12px 4px;
+  margin: 3px 0;
+}
+.rowpick {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+.rowpick button {
+  flex: 1;
+  padding: 12px 2px;
+}
+.rowpick [aria-pressed="true"] {
+  background: #b51f50;
+  color: white;
+}
+.activity .seats {
+  max-width: none;
+}
+.activity .seats [aria-pressed="true"] {
+  outline: 3px solid #ba1853;
+}
+.entry {
+  display: grid;
+  grid-template-columns: 38px 1fr auto;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid #e4dfe2;
+  gap: 8px;
+}
+.entry strong {
+  font-size: 18px;
+}
+.entry time,
+.entry span {
+  font-size: 13px;
+  color: #696072;
+  display: block;
+  margin-top: 4px;
+}
+.activity h3 button {
+  font-size: 13px;
+  padding: 6px;
+}
+.activity h2 {
+  font-size: 20px;
+}
+@media (max-width: 560px) {
+  .entry time {
+    grid-column: 2;
+  }
+  .posters {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .posters p,
+  .rowpick button {
+    font-size: 13px;
+  }
+  .posters .cta {
+    font-size: 12px;
+  }
+}

@@ -165,7 +165,7 @@ function App() {
         let [shows, seats, rows] = await Promise.all([
           api("list"),
           sid ? api(staff ? "pos" : "map", { showtimeId: sid }) : [],
-          admin ? [] : api("orders"),
+          admin || staff ? [] : api("orders"),
         ]);
         if (!alive) return;
         S(shows);
@@ -249,55 +249,48 @@ function App() {
       {catalog ? (
         <div className="catalog">
           <h1>Hôm nay xem gì?</h1>
-          <div className="films">
-            <div>
-              <small>PHIM ĐANG CHIẾU</small>
-              <div className="film">
-                <img src="/mua-do.png" alt="Mưa Đỏ" />
-                <div>
-                  <h2>Mưa Đỏ</h2>
-                  <p>
-                    Giữa mưa bom, những người lính trẻ vẫn mang theo giấc mơ
-                    ngày trở về.
-                  </p>
-                  {shows
-                    .filter((s) => s.id.startsWith("mua-do-"))
-                    .map((s) => (
-                      <button
-                        key={s.id}
-                        className="cta"
-                        onClick={() => {
-                          choose("");
-                          D(s.id);
-                          setCatalog(false);
-                        }}
-                      >
-                        Đặt vé · {date(s.starts)}
-                      </button>
-                    ))}
-                </div>
+          {[false, true].map((upcoming) => (
+            <div key={String(upcoming)}>
+              <h2>{upcoming ? "Phim sắp chiếu" : "Phim đang chiếu"}</h2>
+              <div className="posters">
+                {films
+                  .filter((f) => !!f.upcoming === upcoming)
+                  .map((f) => (
+                    <div key={f.name}>
+                      <img src={"/" + f.img + ".png"} alt={f.name} />
+                      <h3>{f.name}</h3>
+                      <p>{f.caption}</p>
+                      {upcoming ? (
+                        <b>Chưa mở bán</b>
+                      ) : (
+                        shows
+                          .filter((s) => s.title === f.name)
+                          .map((s) => (
+                            <button
+                              className="cta"
+                              key={s.id}
+                              onClick={() => {
+                                choose("");
+                                D(s.id);
+                                setCatalog(false);
+                              }}
+                            >
+                              {date(s.starts)} · {s.room}
+                            </button>
+                          ))
+                      )}
+                    </div>
+                  ))}
               </div>
             </div>
-            <div>
-              <small>PHIM SẮP CHIẾU</small>
-              <div className="film">
-                <img src="/forrest.png" alt="Forrest Gump" />
-                <div>
-                  <h2>Forrest Gump</h2>
-                  <p>
-                    Từ một chiếc ghế dài, Forrest kể về những cuộc gặp đã thay
-                    đổi đời mình.
-                  </p>
-                  <b>Chưa mở bán</b>
-                </div>
-              </div>
-            </div>
-          </div>
-          {shows.some((s) => !s.id.startsWith("mua-do-")) && (
-            <h2>Suất chiếu khác</h2>
-          )}
+          ))}
+          {shows.some(
+            (s) => !films.some((f) => !f.upcoming && f.name === s.title),
+          ) && <h2>Suất chiếu khác</h2>}
           {shows
-            .filter((s) => !s.id.startsWith("mua-do-"))
+            .filter(
+              (s) => !films.some((f) => !f.upcoming && f.name === s.title),
+            )
             .map((s) => (
               <button
                 className="show"
@@ -341,7 +334,7 @@ function App() {
                   </span>
                 </button>
               ))}
-            {!admin && (
+            {!admin && !staff && (
               <>
                 <small>{staff ? "GIAO DỊCH" : "ĐƠN CỦA TÔI"}</small>
                 {orders.map((o) => (
@@ -438,7 +431,9 @@ function App() {
                     <button className="cta">Soát vé</button>
                   </form>
                 )}
-                {order ? (
+                {staff && sid ? (
+                  <Activity key={sid} sid={sid} map={map} />
+                ) : order ? (
                   <article>
                     <h2>
                       Ghế {order.seatId} · {labels[order.state]}
@@ -537,6 +532,40 @@ function App() {
     </main>
   );
 }
+const films = [
+  {
+    name: "Mưa Đỏ",
+    img: "mua-do",
+    caption: "Giữa mưa bom, người lính trẻ vẫn mơ ngày trở về.",
+  },
+  {
+    name: "Đào, Phở và Piano",
+    img: "dao",
+    caption: "Một nhành đào và tiếng đàn giữa Hà Nội mùa đông.",
+  },
+  {
+    name: "Niu Lai",
+    img: "niu",
+    caption: "Theo chân chú bò nhỏ khám phá những góc phố Singapore.",
+  },
+  {
+    name: "Tiên Nghịch",
+    img: "tien",
+    caption: "Một thiếu niên bước vào con đường tu tiên đầy thử thách.",
+  },
+  {
+    name: "Forrest Gump",
+    img: "forrest",
+    caption: "Chuyện một đời người kể từ chiếc ghế dài.",
+    upcoming: true,
+  },
+  {
+    name: "Dune",
+    img: "dune",
+    caption: "Giữa biển cát Arrakis, một lựa chọn có thể đổi thay số phận.",
+    upcoming: true,
+  },
+];
 createRoot(document.getElementById("root")!).render(
   sessionStorage.user && sessionStorage.token ? <App /> : <Login />,
 );
@@ -712,6 +741,132 @@ function Checkout({ order, left, busy, run, ticket, choose, E }) {
       <button disabled={busy} onClick={() => cancel(true)}>
         Mô phỏng hết 5 phút
       </button>
+    </div>
+  );
+}
+
+function Activity({ sid, map }) {
+  const [row, R] = state("A"),
+    [seat, S] = state(""),
+    [pages, P] = state([]),
+    [items, I] = state(null),
+    [error, E] = state("");
+  function reset(r, s) {
+    R(r);
+    S(s);
+    P([]);
+    I(null);
+  }
+  useEffect(() => {
+    let alive = true,
+      t;
+    async function load() {
+      try {
+        const rows = await api("history", {
+          showtimeId: sid,
+          row,
+          seat,
+          before: pages.at(-1),
+        });
+        if (alive) {
+          I(rows);
+          E("");
+        }
+      } catch {
+        if (alive) E("Không tải được lịch sử. Đang thử lại…");
+      } finally {
+        if (alive) t = setTimeout(load, 3500);
+      }
+    }
+    load();
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [sid, row, seat, pages]);
+  return (
+    <div className="activity">
+      <h2>Tra cứu theo hàng ghế</h2>
+      <div className="rowpick">
+        {Array.from("ABCDE", (r) => (
+          <button key={r} aria-pressed={row === r} onClick={() => reset(r, "")}>
+            Hàng {r}
+          </button>
+        ))}
+      </div>
+      <div className="seats">
+        {Array.from({ length: 8 }, (_, i) => {
+          const key = row + (i + 1),
+            v = map.find((m) => m.seat === key)?.state;
+          return (
+            <button
+              key={key}
+              className={v || ""}
+              aria-pressed={seat === key}
+              onClick={() => reset(row, seat === key ? "" : key)}
+            >
+              {key}
+            </button>
+          );
+        })}
+      </div>
+      <div className="legend">
+        {["Trống", "Đang giữ", "Đã bán"].map((l, i) => (
+          <span key={l}>
+            <i className={["free", "HELD", "BOOKED"][i]} />
+            {l}
+          </span>
+        ))}
+      </div>
+      <h3>
+        Lịch sử {seat ? "ghế " + seat : "hàng " + row}{" "}
+        {seat && <button onClick={() => reset(row, "")}>Xem cả hàng</button>}
+      </h3>
+      {error && <p>{error}</p>}
+      {!items ? (
+        <p>Đang tải…</p>
+      ) : !items.length ? (
+        <p>Chưa có thao tác ở lựa chọn này.</p>
+      ) : (
+        items.slice(0, 10).map((x) => (
+          <div className="entry" key={x.seq}>
+            <strong>{x.seat}</strong>
+            <div>
+              {labels[x.action] || x.action}
+              <span>
+                {accounts[x.customer] || "Khách"} · Đơn {x.ref}
+              </span>
+            </div>
+            <time>
+              {x.stamp
+                ? new Date(x.stamp).toLocaleString("vi-VN", {
+                    timeZone: "Asia/Ho_Chi_Minh",
+                  })
+                : "Dữ liệu cũ"}
+            </time>
+          </div>
+        ))
+      )}
+      {pages.length > 0 && (
+        <button
+          onClick={() => {
+            I(null);
+            P(pages.slice(0, -1));
+          }}
+        >
+          Mới hơn
+        </button>
+      )}
+      {items?.length > 10 && (
+        <button
+          onClick={() => {
+            I(null);
+            P([...pages, items[9].seq]);
+          }}
+        >
+          Cũ hơn
+        </button>
+      )}
     </div>
   );
 }

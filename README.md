@@ -59,3 +59,8 @@ RabbitMQ chuyển thông điệp hết hạn qua TTL và dead letter, có quét 
 ## Phạm vi và việc tiếp theo
 
 Xem [TODO.md](TODO.md). Demo chạy nội bộ qua HTTP loopback, không triển khai công khai. Không dùng thẻ hay tiền thật.
+
+## Tra cứu tại quầy
+Đăng nhập nhanvien, chọn đúng suất rồi chọn hàng A–E. Bấm một ghế để lọc riêng, bấm lần nữa để xem cả hàng. Lịch sử hiển thị 10 thao tác mỗi trang, mới nhất trước. Dữ liệu cũ chỉ có trạng thái tại thời điểm nâng cấp. Thao tác chọn ghế trước khi đặt diễn ra cục bộ nên không ghi vào nhật ký.
+
+Lịch demo có Mưa Đỏ, Đào, Phở và Piano, Niu Lai và Tiên Nghịch. Forrest Gump và Dune nằm ở mục sắp chiếu.

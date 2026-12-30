@@ -20,6 +20,10 @@ async function main() {
     await sql(
       "insert into shows(id,title,room,starts) select 'mua-do-' || d::date, 'Mưa Đỏ','Phòng 02', d at time zone 'Asia/Ho_Chi_Minh' from (select date_trunc('day',now() at time zone 'Asia/Ho_Chi_Minh') + interval '1 day 19 hours' as d) t on conflict do nothing",
     );
+    await sql(`insert into shows(id,title,room,starts)
+select slug || '-' || day, title, room, (day + hour) at time zone 'Asia/Ho_Chi_Minh'
+from (values ('dao','Đào, Phở và Piano','Phòng 01',time '17:30'),('niu','Niu Lai','Phòng 03',time '18:30'),('tien','Tiên Nghịch','Phòng 04',time '20:00')) v(slug,title,room,hour)
+cross join (select (now() at time zone 'Asia/Ho_Chi_Minh')::date+1 as day) t on conflict do nothing`);
     let rows = await sql(
       "select * from shows where starts>now() and lower(trim(title)) not in ('ronaldo','chuyến tàu đêm') order by starts",
     );
@@ -37,7 +41,8 @@ async function main() {
     await tx(async (q) => {
       if (showtimeId) {
         check(
-          showtimeId !== "sample" && !showtimeId.startsWith("mua-do-"),
+          showtimeId !== "sample" &&
+            !/^(mua-do|niu|dao|tien)-/.test(showtimeId),
           "Giữ lại suất mẫu",
         );
         let [row] = await q(
