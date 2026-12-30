@@ -1,1 +1,1 @@
-export type Selection = { showtimeId: string; seatId: string; user: string };
+export type Selection = { showtimeId: string; seatIds: string[]; user: string };

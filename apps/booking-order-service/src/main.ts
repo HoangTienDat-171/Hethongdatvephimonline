@@ -14,7 +14,7 @@ async function main() {
   }
   async function orders({ user, role }) {
     return sql(
-      "select data || jsonb_build_object('state',state) as item from orders where owner=$1 or $2 order by expires desc limit 50",
+      "select data || jsonb_build_object('state',state) as item from orders where (owner=$1 or $2) and lower(trim(data->>'title')) not in ('ronaldo','chuyến tàu đêm') order by expires desc limit 50",
       [user, role === "staff"],
     ).then((rows) => rows.map((r) => r.item));
   }
@@ -27,18 +27,17 @@ async function main() {
       check(r, "Không tìm thấy đơn");
       let state = r.state;
       if (["CONFIRMED", "LATE_PAYMENT"].includes(state)) return { state };
-      if (outcome === "success" || r.expired) {
+      if (outcome === "success") {
         let ok =
-          (outcome === "success" || r.expired) &&
-          state !== "CANCELLED" &&
-          (await call("seat/confirm", r.data)).ok;
-        state = ok
-          ? "CONFIRMED"
-          : outcome === "success"
-            ? "LATE_PAYMENT"
-            : "CANCELLED";
+          state !== "CANCELLED" && (await call("seat/confirm", r.data)).ok;
+        state = ok ? "CONFIRMED" : "LATE_PAYMENT";
       } else if (state !== "CANCELLED")
-        state = outcome === "fail" ? "CANCELLED" : "RECONCILING";
+        state =
+          r.expired || ["fail", "cancel", "expire"].includes(outcome)
+            ? "CANCELLED"
+            : outcome === "retry"
+              ? "PENDING_PAYMENT"
+              : "RECONCILING";
       if (state === "CANCELLED") await call("seat/release", { hold });
       await q("update orders set state=$2 where hold=$1", [hold, state]);
       return { state };
@@ -57,6 +56,12 @@ async function main() {
     }
   }
   setInterval(() => tick().catch(console.error), 1500);
-  await start({ create, orders, result });
+  await start({
+    create,
+    orders,
+    result,
+    cancel: ({ hold, user, simulate }) =>
+      result({ hold, user, outcome: simulate ? "expire" : "cancel" }),
+  });
 }
 main();

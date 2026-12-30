@@ -1,32 +1,44 @@
 import { tx, check, sql, id, call } from "../../../../libs/shared/src/utils";
 import { HOLD_MS } from "../../../../libs/shared/src/constants";
 import { Selection } from "../../../../libs/shared/src/dto";
-export async function reserve({ showtimeId, seatId, user }: Selection) {
-  check(/^[A-E][1-8]$/.test(seatId));
-  let show = await call("movie/get", { showtimeId });
+
+export async function reserve({ showtimeId, seatIds, user }: Selection) {
+  check(
+    Array.isArray(seatIds) &&
+      seatIds.length > 0 &&
+      seatIds.length <= 40 &&
+      new Set(seatIds).size === seatIds.length &&
+      seatIds.every((x) => typeof x === "string" && /^[A-E][1-8]$/.test(x)),
+  );
+  seatIds.sort();
+  const show = await call("movie/get", { showtimeId });
   return tx(async (q) => {
-    let keys = [showtimeId, seatId];
+    const hold = id();
     await q(
-      "insert into seats(show,seat) values($1,$2) on conflict do nothing",
-      keys,
+      "insert into seats(show,seat) select $1,x from unnest($2::text[]) x order by x on conflict do nothing",
+      [showtimeId, seatIds],
     );
-    let [row] = await q(
-      "select booked,expires>clock_timestamp() active from seats where show=$1 and seat=$2 for update",
-      keys,
+    const rows = await q(
+      "select seat,booked,expires>clock_timestamp() active from seats where show=$1 and seat=any($2) order by seat for update",
+      [showtimeId, seatIds],
     );
     check(
-      row && !row.booked && !row.active,
-      "Ghế vừa có người chọn. Vui lòng chọn ghế khác.",
+      rows.length === seatIds.length &&
+        rows.every((r) => !r.booked && !r.active),
+      "Có ghế vừa được chọn. Vui lòng chọn lại.",
       409,
     );
-    let [r] = await q(
-      "update seats set hold=$3,owner=$4,expires=least(clock_timestamp()+$5 * interval '1 millisecond',$6::timestamptz) where show=$1 and seat=$2 returning hold,expires",
-      [...keys, id(), user, HOLD_MS, show.starts],
+    const [r] = await q(
+      "update seats set hold=$3,owner=$4,expires=least(statement_timestamp()+$5 * interval '1 millisecond',$6::timestamptz) where show=$1 and seat=any($2) returning expires,expires>clock_timestamp() valid",
+      [showtimeId, seatIds, hold, user, HOLD_MS, show.starts],
     );
+    check(r.valid, "Suất đã bắt đầu");
     return {
-      ...r,
+      hold,
+      expires: r.expires,
       user,
-      seatId,
+      seatIds,
+      seatId: seatIds.join(", "),
       showtimeId,
       title: show.title,
       room: show.room,
@@ -34,13 +46,24 @@ export async function reserve({ showtimeId, seatId, user }: Selection) {
     };
   });
 }
-export async function confirm({ hold, user }) {
-  return {
-    ok: !!(
-      await sql(
-        "update seats set booked=true where hold=$1 and owner=$2 and (booked or expires>clock_timestamp()) returning seat",
-        [hold, user],
-      )
-    ).length,
-  };
+export async function confirm({ hold, user, seatIds, seatId }) {
+  return tx(async (q) => {
+    const expected = seatIds || [seatId];
+    const rows = await q(
+      "select seat,booked from seats where hold=$1 and owner=$2 order by seat for update",
+      [hold, user],
+    );
+    if (
+      rows.length !== expected.length ||
+      rows.some((r, i) => r.seat !== expected[i])
+    )
+      return { ok: false };
+    const updated = await q(
+      "update seats set booked=true where hold=$1 and owner=$2 and (booked or expires>statement_timestamp()) returning seat",
+      [hold, user],
+    );
+    if (updated.length && updated.length !== expected.length)
+      throw Error("Không đủ ghế");
+    return { ok: updated.length === expected.length };
+  });
 }

@@ -7,6 +7,9 @@ async function main() {
   await sql(
     "create table if not exists tickets(hold text primary key,owner text,code text,used boolean default false)",
   );
+  await sql(
+    "alter table tickets add column if not exists short_code text; alter table tickets add column if not exists seat text; update tickets set short_code='VE-'||upper(substr(md5(hold),1,10)) where short_code is null; create unique index if not exists short_ticket on tickets(short_code)",
+  );
   const storage = new Client({
     endPoint: "minio",
     port: 9000,
@@ -17,35 +20,44 @@ async function main() {
   if (!(await storage.bucketExists("tickets")))
     await storage.makeBucket("tickets");
   await queue("tickets", async (b) => {
-    let code = jwt.sign({ hold: b.hold }, e.QR_KEY, { noTimestamp: true });
-    await storage.putObject(
-      "tickets",
-      b.hold + ".png",
-      await QR.toBuffer(code),
-    );
-    await sql(
-      "insert into tickets(hold,owner,code) values($1,$2,$3) on conflict do nothing",
-      [b.hold, b.user, code],
-    );
+    for (const seat of b.seatIds || [b.seatId]) {
+      const key = b.seatIds ? b.hold + ":" + seat : b.hold;
+      let code = jwt.sign({ hold: key }, e.QR_KEY, { noTimestamp: true });
+      await storage.putObject("tickets", key + ".png", await QR.toBuffer(code));
+      await sql(
+        "insert into tickets(hold,owner,code,seat,short_code) values($1,$2,$3,$4,'VE-'||upper(substr(md5($3),1,10))) on conflict do nothing",
+        [key, b.user, code, seat],
+      );
+    }
   });
   async function ticket({ hold, user }) {
-    let [r] = await sql(
-      "select code,used from tickets where hold=$1 and owner=$2",
+    let rows = await sql(
+      "select hold,seat,short_code,used from tickets where split_part(hold,':',1)=$1 and owner=$2 order by seat",
       [hold, user],
     );
-    if (!r) return {};
-    let parts = [];
-    for await (let part of await storage.getObject("tickets", hold + ".png"))
-      parts.push(part);
     return {
-      ...r,
-      qr: "data:image/png;base64," + Buffer.concat(parts).toString("base64"),
+      items: await Promise.all(
+        rows.map(async (r) => {
+          let parts = [];
+          for await (let part of await storage.getObject(
+            "tickets",
+            r.hold + ".png",
+          ))
+            parts.push(part);
+          return {
+            ...r,
+            qr:
+              "data:image/png;base64," +
+              Buffer.concat(parts).toString("base64"),
+          };
+        }),
+      ),
     };
   }
   async function scan({ code }) {
     let rows = await sql(
-      "update tickets set used=true where code=$1 and not used returning hold",
-      [code],
+      "update tickets set used=true where (code=$1 or short_code=upper($1)) and not used returning hold,seat,short_code",
+      [String(code).trim()],
     );
     check(rows.length, "Vé không hợp lệ hoặc đã sử dụng");
     return rows[0];

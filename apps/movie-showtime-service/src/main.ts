@@ -5,13 +5,12 @@ async function main() {
   await sql(
     "create table if not exists shows(id text primary key,title text,room text,starts timestamptz, unique(room,starts))",
   );
-  await sql(
-    "insert into shows(id,title,room,starts) values('sample','Chuyến tàu đêm','Phòng 01',date_trunc('day',now())+interval '1 day 12 hours') on conflict do nothing",
-  );
+  await cache.del("shows");
   async function get({ showtimeId }) {
-    let [s] = await sql("select * from shows where id=$1 and starts>now()", [
-      showtimeId,
-    ]);
+    let [s] = await sql(
+      "select * from shows where id=$1 and starts>now() and lower(trim(title)) not in ('ronaldo','chuyến tàu đêm')",
+      [showtimeId],
+    );
     check(s, "Suất không còn mở bán");
     return s;
   }
@@ -22,7 +21,7 @@ async function main() {
       "insert into shows(id,title,room,starts) select 'mua-do-' || d::date, 'Mưa Đỏ','Phòng 02', d at time zone 'Asia/Ho_Chi_Minh' from (select date_trunc('day',now() at time zone 'Asia/Ho_Chi_Minh') + interval '1 day 19 hours' as d) t on conflict do nothing",
     );
     let rows = await sql(
-      "select * from shows where starts>now() order by starts",
+      "select * from shows where starts>now() and lower(trim(title)) not in ('ronaldo','chuyến tàu đêm') order by starts",
     );
     await cache.set("shows", JSON.stringify(rows), "EX", 10);
     return rows;

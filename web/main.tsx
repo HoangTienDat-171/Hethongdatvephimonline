@@ -132,7 +132,7 @@ function App() {
     [shows, S] = state([]),
     [sid, D] = state(""),
     [map, M] = state([]),
-    [seat, A] = state(""),
+    [seat, A] = state<string[]>([]),
     [orders, O] = state([]),
     [hold, H] = state(""),
     [ticket, T] = state({}),
@@ -172,6 +172,7 @@ function App() {
         if (!sid && shows.length)
           D((shows.find((s) => s.id.startsWith("mua-do-")) || shows[0]).id);
         M(seats);
+        A((prev) => prev.filter((x) => !seats.some((y) => y.seat === x)));
         O(rows);
         N(Date.now());
         if (
@@ -197,7 +198,7 @@ function App() {
   function choose(h) {
     H(h);
     T({});
-    A("");
+    A([]);
     E("");
   }
   function save(e) {
@@ -292,7 +293,9 @@ function App() {
               </div>
             </div>
           </div>
-          <h2>Suất chiếu khác</h2>
+          {shows.some((s) => !s.id.startsWith("mua-do-")) && (
+            <h2>Suất chiếu khác</h2>
+          )}
           {shows
             .filter((s) => !s.id.startsWith("mua-do-"))
             .map((s) => (
@@ -418,12 +421,20 @@ function App() {
                       e.preventDefault();
                       let code = e.currentTarget.code.value;
                       run(async () => {
-                        await api("scan", { code });
-                        E("Vé hợp lệ · Đã soát vé");
+                        const checked = await api("scan", { code });
+                        E(
+                          "Đã soát vé " +
+                            checked.short_code +
+                            (checked.seat ? " · Ghế " + checked.seat : ""),
+                        );
                       });
                     }}
                   >
-                    <input name="code" required placeholder="Dán mã từ vé QR" />
+                    <input
+                      name="code"
+                      required
+                      placeholder="Nhập mã VE-… hoặc dán nội dung QR"
+                    />
                     <button className="cta">Soát vé</button>
                   </form>
                 )}
@@ -435,55 +446,11 @@ function App() {
                     <p>
                       {order.title} · {order.room} · {date(order.starts)}
                     </p>
-                    {!staff &&
-                      ["RECONCILING", "PENDING_PAYMENT", "CANCELLED"].includes(
-                        order.state,
-                      ) && (
-                        <>
-                          {left > 0 && order.state !== "CANCELLED" ? (
-                            <h2>
-                              {Math.floor(left / 60)}:
-                              {String(left % 60).padStart(2, "0")}
-                            </h2>
-                          ) : (
-                            <p>Hết quyền giữ ghế</p>
-                          )}
-                          <small>THANH TOÁN MÔ PHỎNG</small>
-                          {Object.entries(
-                            left && order.state !== "CANCELLED"
-                              ? {
-                                  success: "Thành công",
-                                  fail: "Thất bại",
-                                  wait: "Chưa có phản hồi",
-                                }
-                              : { success: "Mô phỏng tiền về muộn" },
-                          ).map(([outcome, l]) => (
-                            <button
-                              key={outcome}
-                              disabled={busy}
-                              onClick={() =>
-                                run(() => api("pay", { hold, outcome }))
-                              }
-                            >
-                              {l}
-                            </button>
-                          ))}
-                        </>
-                      )}
-                    {ticket.qr && (
-                      <>
-                        <img alt="Vé QR" src={ticket.qr} />
-                        <button
-                          onClick={() =>
-                            run(async () => {
-                              await navigator.clipboard.writeText(ticket.code);
-                              E("Đã sao chép mã vé");
-                            })
-                          }
-                        >
-                          {ticket.used ? "Đã sử dụng" : "Sao chép mã vé"}
-                        </button>
-                      </>
+                    {!staff && (
+                      <Checkout
+                        key={hold}
+                        {...{ order, left, busy, run, ticket, choose, E }}
+                      />
                     )}
                     <button onClick={() => choose("")}>Về sơ đồ ghế</button>
                   </article>
@@ -506,43 +473,58 @@ function App() {
                                   : " trống")
                             }
                             disabled={staff || !!v}
-                            className={v || (seat === s ? "active" : "")}
-                            onClick={() => A(s)}
+                            className={v || (seat.includes(s) ? "active" : "")}
+                            aria-pressed={seat.includes(s)}
+                            onClick={() =>
+                              A((old) =>
+                                old.includes(s)
+                                  ? old.filter((x) => x !== s)
+                                  : [...old, s].sort(),
+                              )
+                            }
                           >
                             {s}
                           </button>
                         );
                       })}
                     </div>
-                    <p className="legend">
-                      Trống　<em>Đang chọn</em>　<b>Đang giữ</b>　
-                      <del>Đã bán</del>
-                    </p>
+                    <div className="legend">
+                      {["Trống", "Đang chọn", "Đang giữ", "Đã bán"].map(
+                        (label, i) => (
+                          <span key={label}>
+                            <i
+                              className={
+                                ["free", "active", "HELD", "BOOKED"][i]
+                              }
+                            />
+                            {label}
+                          </span>
+                        ),
+                      )}
+                    </div>
                     {!staff && (
                       <button
                         className="cta"
                         disabled={
                           !show ||
-                          !seat ||
+                          !seat.length ||
                           busy ||
-                          map.some((m) => m.seat === seat)
+                          map.some((m) => seat.includes(m.seat))
                         }
                         onClick={() =>
                           run(async () => {
                             let r = await api("hold", {
                               showtimeId: sid,
-                              seatId: seat,
+                              seatIds: seat,
                             });
                             O([r, ...orders]);
                             choose(r.hold);
                           })
                         }
                       >
-                        {map.some((m) => m.seat === seat)
-                          ? "Ghế đã có người chọn. Hãy chọn ghế khác"
-                          : seat
-                            ? "Giữ ghế " + seat + " · 5 phút"
-                            : "Chọn ghế để tiếp tục"}
+                        {seat.length
+                          ? "Đặt vé · " + seat.join(", ")
+                          : "Chọn ghế để tiếp tục"}
                       </button>
                     )}
                   </>
@@ -558,3 +540,178 @@ function App() {
 createRoot(document.getElementById("root")!).render(
   sessionStorage.user && sessionStorage.token ? <App /> : <Login />,
 );
+
+function Checkout({ order, left, busy, run, ticket, choose, E }) {
+  const [payment, P] = state(null),
+    [scan, S] = state(""),
+    [keep, K] = state(false);
+  const { hold } = order;
+  const active =
+    ["PENDING_PAYMENT", "RECONCILING"].includes(order.state) && left > 0;
+  const scanned = payment && scan.trim().toUpperCase() === payment.reference;
+  function cancel(simulate = false) {
+    run(async () => {
+      const r = await api("cancel", { hold, simulate });
+      if (r.state === "CANCELLED") {
+        choose("");
+        E(
+          simulate
+            ? "Đã mô phỏng hết hạn. Ghế đã được nhả."
+            : "Đã hủy giữ. Bạn có thể chọn ghế khác.",
+        );
+      }
+    });
+  }
+  function pay(outcome) {
+    run(async () => {
+      const result = await api("pay", {
+        hold,
+        outcome,
+        reference: scanned ? payment.reference : null,
+      });
+      P(null);
+      S("");
+      if (result.state === "CANCELLED") {
+        choose("");
+        E("Đã hủy đơn và nhả ghế. Hãy chọn lại ghế.");
+      } else if (outcome === "retry")
+        E("Thanh toán thất bại. Ghế vẫn được giữ đến hết thời gian ban đầu.");
+      else if (result.state === "RECONCILING")
+        E("Chờ đối soát. Hạn giữ ghế không thay đổi.");
+      else E("");
+    });
+  }
+  if (order.state === "CONFIRMED")
+    return (
+      <div className="passes">
+        {ticket.items?.length ? (
+          ticket.items.map((t) => (
+            <div className="pass" key={t.hold}>
+              <b>Vé vào rạp · {t.seat || order.seatId}</b>
+              <img src={t.qr} alt="QR soát vé" />
+              <code>{t.short_code}</code>
+              {t.used ? (
+                <p>Đã sử dụng</p>
+              ) : (
+                <button
+                  onClick={() =>
+                    run(async () => {
+                      await navigator.clipboard.writeText(t.short_code);
+                      E("Đã sao chép mã soát vé");
+                    })
+                  }
+                >
+                  Sao chép mã soát vé
+                </button>
+              )}
+            </div>
+          ))
+        ) : (
+          <p>Đang phát hành vé…</p>
+        )}
+      </div>
+    );
+  if (!active)
+    return (
+      <div>
+        <p>Phiên giữ ghế đã kết thúc.</p>
+        {order.state === "CANCELLED" && (
+          <button
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                await api("pay", { hold, outcome: "late" });
+                E("Đã ghi nhận giao dịch muộn. Không cấp vé.");
+              })
+            }
+          >
+            Mô phỏng tiền về muộn
+          </button>
+        )}
+      </div>
+    );
+  return (
+    <div className="checkout">
+      <h3>
+        Thời gian giữ ghế còn lại · {Math.floor(left / 60)}:
+        {String(left % 60).padStart(2, "0")}
+      </h3>
+      <p>Giữ tối đa 5 phút từ lúc đặt. Hết hạn, hệ thống tự nhả ghế.</p>
+      {!payment ? (
+        <>
+          <button
+            className="cta"
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                P(await api("paymentQR", { hold }));
+              })
+            }
+          >
+            Hiện QR thanh toán
+          </button>
+          <button
+            onClick={() => {
+              choose("");
+              E(
+                "Ghế vẫn được giữ. Mở Đơn của tôi để thanh toán trong thời gian còn lại.",
+              );
+            }}
+          >
+            Giữ ghế và thanh toán sau
+          </button>
+        </>
+      ) : (
+        <>
+          <div className="paybox">
+            <img src={payment.qr} alt="QR thanh toán mô phỏng" />
+            <div>
+              <b>QR thanh toán mô phỏng</b>
+              <p>
+                Quét bằng camera rồi nhập mã hiển thị hoặc dùng nút mô phỏng.
+                Không chuyển tiền thật.
+              </p>
+              <input
+                aria-label="Mã thanh toán"
+                placeholder="RAP06-DEMO-…"
+                value={scan}
+                onChange={(e) => S(e.target.value)}
+              />
+              <button onClick={() => S(payment.reference)}>
+                {scanned ? "Đã quét QR" : "Mô phỏng quét QR"}
+              </button>
+            </div>
+          </div>
+          <button
+            className="cta"
+            disabled={!scanned || busy}
+            onClick={() => pay("success")}
+          >
+            Giả lập thanh toán thành công
+          </button>
+          <label>
+            <input
+              type="checkbox"
+              checked={keep}
+              onChange={(e) => K(e.target.checked)}
+            />{" "}
+            Giữ ghế để thử lại nếu thanh toán thất bại
+          </label>
+          <button disabled={busy} onClick={() => pay(keep ? "retry" : "fail")}>
+            Thất bại · {keep ? "giữ ghế" : "nhả ghế"}
+          </button>
+          <button disabled={busy} onClick={() => pay("wait")}>
+            Chưa có phản hồi
+          </button>
+        </>
+      )}
+      <hr />
+      <button disabled={busy} onClick={() => cancel()}>
+        Hủy giữ và đặt lại
+      </button>
+      <button disabled={busy} onClick={() => cancel(true)}>
+        Mô phỏng hết 5 phút
+      </button>
+    </div>
+  );
+}

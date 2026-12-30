@@ -399,3 +399,89 @@ nav button {
     font-size: 12px;
   }
 }
+
+.legend,
+.passes,
+.paybox {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.legend {
+  justify-content: center;
+}
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend i {
+  width: 15px;
+  height: 15px;
+  border: 1px solid #c3bbc9;
+  border-radius: 4px;
+}
+.legend .free {
+  background: white;
+}
+.checkout,
+.pass {
+  padding: 18px;
+  background: white;
+  border: 1px solid #e5dee5;
+  border-radius: 16px;
+  margin: 14px 0;
+}
+.checkout h3 {
+  color: #af1748;
+  margin-top: 0;
+}
+.checkout label {
+  display: block;
+  margin: 14px 0;
+}
+.checkout input[type="checkbox"] {
+  display: inline;
+  width: auto;
+  margin: 0;
+  accent-color: #b51f50;
+}
+.checkout .cta {
+  margin: 12px 0;
+}
+.paybox > div {
+  flex: 1;
+  min-width: 185px;
+}
+.paybox input {
+  margin: 10px 0;
+}
+.pass code {
+  display: block;
+  font-size: 18px;
+  letter-spacing: 1px;
+  margin-bottom: 10px;
+}
+.pass img {
+  width: 200px;
+}
+.pass {
+  text-align: center;
+}
+.pass img {
+  margin: auto;
+}
+.checkout p {
+  line-height: 1.5;
+}
+.seats button.active {
+  background: #b51f50;
+  color: white;
+}
+.legend .HELD {
+  background: #ffe2ab;
+}
+.legend .BOOKED {
+  background: #d2ced9;
+}

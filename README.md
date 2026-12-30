@@ -23,7 +23,7 @@ Chọn nút đăng nhập nhanh hoặc nhập tên và mật khẩu chung **123*
 
 Mỗi tab lưu JWT riêng trong sessionStorage (4 giờ). Bấm Đổi tài khoản nếu nhân đôi tab đã đăng nhập. Đăng nhập lại đúng tài khoản để xem đơn cũ. Đổi tài khoản không hủy quyền giữ ghế.
 
-Mưa Đỏ có suất mẫu tại Phòng 02 lúc 19 giờ ngày mai theo giờ Việt Nam. Forrest Gump là phim sắp chiếu, chưa bán vé. Đây là lịch minh họa, không phải lịch phát hành thực tế. Chuyến tàu đêm là suất mẫu ban đầu. Admin tạo suất mới theo giờ Việt Nam, có thể tìm, sửa và xóa suất tự tạo trước khi khách mở đặt.
+Mưa Đỏ có suất mẫu tại Phòng 02 lúc 19 giờ ngày mai theo giờ Việt Nam. Forrest Gump là phim sắp chiếu, chưa bán vé. Đây là lịch minh họa, không phải lịch phát hành thực tế. Admin tạo suất mới theo giờ Việt Nam, có thể tìm, sửa và xóa suất tự tạo trước khi khách mở đặt.
 
 ## Demo ba khách
 
@@ -31,9 +31,9 @@ Mở localhost:8080 trong ba tab riêng, chọn lần lượt khách 1, 2, 3. Ch
 
 ## Trình diễn
 
-1. Chọn suất và A7, giữ ghế rồi chọn Thành công. Đợi hệ thống cấp QR. Sao chép mã vé sang Tại quầy, dán và soát vé. Lần thứ hai phải bị từ chối.
-2. Hai khách mở cùng suất và chọn A8. Một người giữ trước. Người còn lại thấy ghế bị khóa hoặc nhận thông báo xung đột. Chọn Thất bại để trả ghế.
-3. Giữ B1, chọn Chưa có phản hồi. Đơn chuyển sang **chờ đối soát**. Hết 5 phút tính từ lúc giữ, cho khách khác giữ B1. Từ đơn cũ chọn Mô phỏng tiền về muộn. Đơn cũ chỉ ghi nhận khoản cần xử lý, không cấp vé hoặc lấy lại ghế.
+1. Chọn A7 và A8, bấm Đặt vé. Hệ thống giữ cả hai ghế trong tối đa 5 phút. Hiện QR thanh toán, quét bằng camera và nhập nội dung RAP06-DEMO-… hoặc chọn Mô phỏng quét QR. Bấm Giả lập thanh toán thành công. Không dùng ứng dụng ngân hàng. Mỗi vé có một mã VE-… riêng. Sao chép mã vé sang Tại quầy rồi soát. Lần thứ hai cùng mã phải bị từ chối, vé ghế còn lại vẫn dùng được.
+2. Hai khách mở cùng suất và chọn A8. Một người giữ trước. Người còn lại thấy ghế bị khóa hoặc nhận thông báo xung đột. Chọn Thất bại để trả ghế ngay. Nếu tích Giữ ghế để thử lại trước khi bấm Thất bại, lần thanh toán đó kết thúc nhưng đơn vẫn giữ thời hạn cũ. Có thể Hủy giữ và đặt lại bất cứ lúc nào trước khi chốt.
+3. Giữ B1, hiện QR và chọn Chưa có phản hồi. Đơn chuyển sang **chờ đối soát**. Hết 5 phút tính từ lúc giữ hoặc sau khi bấm Mô phỏng hết 5 phút, cho khách khác giữ B1. Từ đơn cũ chọn Mô phỏng tiền về muộn. Đơn cũ chỉ ghi nhận khoản cần xử lý, không cấp vé hoặc lấy lại ghế.
 
 Đây là kịch bản dự kiến. Chưa có số liệu đo tải hoặc kết luận đạt QAS.
 
@@ -52,7 +52,7 @@ PostgreSQL dùng chung một máy chủ với năm database và tài khoản ri�
 
 ## Quy tắc giao dịch
 
-Một đơn demo ứng với một ghế. SeatDB dùng khóa chính (show,seat) và SELECT FOR UPDATE. Giữ thành công mới tạo đơn. hold là mã duy nhất liên kết các dịch vụ. Lỗi tạo đơn kích hoạt nhả đúng mã giữ. BookingDB lưu chủ đơn, hạn, dữ liệu suất và ghế tại thời điểm đặt, trạng thái và cờ gửi sự kiện. SeatDB quyết định quyền bán.
+Một đơn gồm một hoặc nhiều ghế cùng suất, chung thời hạn. Mỗi ghế có một vé riêng. SeatDB dùng khóa chính (show,seat) và SELECT FOR UPDATE. Giữ thành công mới tạo đơn. hold là mã duy nhất liên kết các dịch vụ. Lỗi tạo đơn kích hoạt nhả đúng mã giữ. BookingDB lưu chủ đơn, hạn, dữ liệu suất và ghế tại thời điểm đặt, trạng thái và cờ gửi sự kiện. SeatDB quyết định quyền bán.
 
 RabbitMQ chuyển thông điệp hết hạn qua TTL và dead letter, có quét dự phòng. Hạn đối soát không vượt hạn giữ. Khi thanh toán thành công, Seat kiểm tra mã giữ, chủ đơn và giờ PostgreSQL. Booking chuyển CONFIRMED rồi gửi sự kiện tickets. Ticket dùng khóa duy nhất để tránh cấp lặp. Trạng thái LATE_PAYMENT cần xử lý thủ công.
 

@@ -30,6 +30,8 @@ for (const route of [
   "seat/hold/guest",
   "booking/orders",
   "payment/pay/guest",
+  "payment/paymentQR/guest",
+  "booking/cancel/guest",
   "ticket/ticket/guest",
   "ticket/scan/staff",
 ]) {
